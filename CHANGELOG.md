@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **A settle refused after a rebalance is logged.** The settle points that
+  settle on the framework's behalf discard what a settle returns, so a record
+  whose partition was revoked while it was in flight went on to be
+  reprocessed by the next owner with nothing in the log. That settle is now
+  logged at Warn with the record's coordinates, verb and error, through
+  vinculum-bus's `OnSettleFailure`. Other failed settles were already logged
+  and are not logged twice. Requires vinculum-bus v0.21.0.
+
 ## [0.15.0] - 2026-09-06
 
 ### Added
