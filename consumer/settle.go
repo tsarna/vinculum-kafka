@@ -214,10 +214,31 @@ func (c *KafkaConsumer) newSettler(r *kgo.Record) (bus.Settler, *recordSettleOps
 		gen: c.tracker.begin(r),
 	}
 	c.unsettled.Add(1)
+	opts := []bus.SettlerOption{bus.OnSettleFailure(ops.settleFailed)}
 	if c.ackMode == AckAfterHandling {
-		return bus.NewSettler(ops, bus.AutoSettle()), ops
+		opts = append(opts, bus.AutoSettle())
 	}
-	return bus.NewSettler(ops), ops
+	return bus.NewSettler(ops, opts...), ops
+}
+
+// settleFailed logs a settle refused because this member no longer owns the
+// record's partition, wherever the settle was made. The settle points that
+// settle on the framework's behalf discard the error, and a record still in
+// flight across a rebalance is reprocessed by the partition's next owner, so
+// the log line is what lets an operator see the duplicate coming.
+//
+// Every other failure is already logged: Ack cannot fail, and Nack logs its
+// own outcome, failure included, because it is where every refusal passes.
+func (o *recordSettleOps) settleFailed(_ context.Context, f bus.SettleFailure) {
+	if !bus.IsStale(f.Err) {
+		return
+	}
+	extra := []zap.Field{zap.String("verb", f.Verb)}
+	if f.Reason != "" {
+		extra = append(extra, zap.String("reason", f.Reason))
+	}
+	o.c.logger.Warn("kafka consumer: settle refused; the record will be reprocessed by the partition's next owner",
+		o.logFields(append(extra, zap.Error(f.Err))...)...)
 }
 
 // nackOwn settles a failure this receiver is answering for itself: a record

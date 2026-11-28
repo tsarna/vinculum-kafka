@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 	bus "github.com/tsarna/vinculum-bus"
 	"go.uber.org/zap"
+	"go.uber.org/zap/zaptest/observer"
 )
 
 // settlingConsumer is a receiver with a tracker and no client, which is enough
@@ -128,4 +129,38 @@ func TestSettlerTravelsOnTheContext(t *testing.T) {
 
 	ctx := bus.WithSettler(context.Background(), settler)
 	assert.Same(t, settler, bus.SettlerFromContext(ctx))
+}
+
+// A settle refused because the partition was revoked sent nothing, and the
+// settle points that settle on the framework's behalf discard the error. The
+// consumer logs it, so a record about to be reprocessed is visible somewhere.
+func TestAStaleSettleIsLogged(t *testing.T) {
+	core, logs := observer.New(zap.WarnLevel)
+	c := settlingConsumer(AckAfterHandling)
+	c.logger = zap.New(core)
+	settler, _ := c.newSettler(rec("t", 0, 0))
+
+	c.tracker.drop(map[string][]int32{"t": {0}})
+	bus.SettleOnReturn(bus.WithSettler(context.Background(), settler), nil, nil)
+
+	stale := logs.FilterMessage("kafka consumer: settle refused; the record will be reprocessed by the partition's next owner").All()
+	require.Len(t, stale, 1)
+	fields := stale[0].ContextMap()
+	assert.Equal(t, "t", fields["topic"])
+	assert.Equal(t, "ack", fields["verb"])
+	assert.Contains(t, fields, "error")
+}
+
+// A nack that fails has already said so in its own words, so the hook does
+// not say it again.
+func TestAFailedNackIsLoggedOnce(t *testing.T) {
+	core, logs := observer.New(zap.WarnLevel)
+	c := settlingConsumer(AckAfterHandling)
+	c.logger = zap.New(core)
+	settler, _ := c.newSettler(rec("t", 0, 0))
+
+	_, err := settler.Nack(context.Background(), "the action threw")
+	require.NoError(t, err)
+
+	assert.Equal(t, 1, logs.Len(), "only the nack's own line")
 }
