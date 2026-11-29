@@ -1,0 +1,91 @@
+name: Integration
+
+# The integration tests against a real Kafka. The steps live in vinculum's
+# reusable broker-integration.yml, which checks out this repository and reads
+# its broker from ci/: ci/brokers.yml for the service, ci/kafka.env for where
+# the tests find it. This file is the trigger and the filter, not the work.
+#
+# Pinned to a commit rather than a branch, so a change to the workflow in
+# vinculum reaches this repository only when someone moves the pin here, in a
+# pull request that runs it.
+
+on:
+  # Path-filtered, because a job that starts a broker costs more than one that
+  # does not — and Kafka's minute to healthy makes that true here more than
+  # anywhere: these are the paths whose contents can change what the broker
+  # sees. A pull request touching only the README needs nothing here.
+  pull_request:
+    paths: &paths
+      - "consumer/**"
+      - "producer/**"
+      - "go.mod"
+      - "go.sum"
+      # The broker's own definition. A change to the compose file, the
+      # environment the tests read from it, or this workflow is exactly a
+      # change that has to be run to be believed.
+      - "ci/**"
+      - ".github/workflows/integration.yml"
+  # main as well as pull requests, because a commit can reach main without one.
+  #
+  # Release tags too, though a tag run cannot hold a release back: nothing here
+  # publishes on a tag, and the module proxy serves the tag whether or not this
+  # passes. It is a record of the tagged commit against the broker. What keeps a
+  # tag from being cut unrun is the run on the commit before it — a pull
+  # request, a push to main, or workflow_dispatch. GitHub does not apply path
+  # filters to tag pushes, so every tag runs.
+  push:
+    branches: [main]
+    tags: ["v*"]
+    paths: *paths
+  workflow_dispatch:
+
+# A second push to the same ref makes the first run's answer worthless, and a
+# broker held for it is a broker held for nothing.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  kafka:
+    uses: tsarna/vinculum/.github/workflows/broker-integration.yml@7f0c5da5b30a48afbd1f4ece4a1f5c0e36db3700
+    with:
+      broker: kafka
+      # The three tests that need a broker are the consumer's. The producer's
+      # suite needs none, and runs in ci.yml with everything else.
+      packages: ./consumer/...
+
+  # This workflow is path-filtered and separate from ci.yml, so its failures
+  # would otherwise be invisible to the Devin handoff: the gate aggregates only
+  # the jobs handed to it by the workflow that calls it, and a red
+  # `kafka / integration` would sit next to a green `CI Success / CI Success`
+  # with no session ever opened. That was observed in vinculum on 2026-11-28 and
+  # is why vinculum-rabbitmq's integration workflow calls the gate itself; this
+  # one follows it.
+  #
+  # Folding this file into ci.yml would have lost the path filter and started a
+  # broker on every pull request, so it calls the gate itself instead. Named
+  # distinctly on purpose: a second job called `CI Success` would publish a
+  # second check run under that name against the same commit, and a required
+  # status check is evaluated on the newest run bearing it.
+  #
+  # Deliberately NOT a required check. This workflow does not run at all when
+  # the path filter misses, and a required check that never reports blocks the
+  # pull request for ever.
+  #
+  # Only one session can result even when ci.yml fails on the same commit: the
+  # handoff serialises per pull request and dedupes on the head SHA.
+  integration-success:
+    name: Integration Success
+    if: always()
+    needs: [kafka]
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: write
+      id-token: write
+    uses: tsarna/ci-shared/.github/workflows/ci-gate.yml@85244f4e73be1b93e928818027f8dee55e4e8006 # v1.2.0
+    with:
+      needs: ${{ toJSON(needs) }}
