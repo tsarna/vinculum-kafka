@@ -53,11 +53,23 @@ const (
 	pollInterval = 50 * time.Millisecond
 )
 
-// brokerAddrs returns the bootstrap addresses, or skips.
+// brokerAddrs returns the bootstrap addresses, or skips — except under CI,
+// where it fails instead.
+//
+// The skip is for a developer running `go test -tags integration ./...` with no
+// broker up, which is the normal thing to do. In CI it would be the one outcome
+// nobody notices: the job starts a broker, every test in it skips for want of
+// the variable that says where, and `ok` is printed. A green run that observed
+// nothing is exactly what this file exists to stop happening to the receiver,
+// and it is worth not doing to the file itself.
 func brokerAddrs(t *testing.T) []string {
 	t.Helper()
 	v := os.Getenv("KAFKA_BROKERS")
 	if v == "" {
+		if os.Getenv("CI") != "" {
+			t.Fatal("KAFKA_BROKERS is not set under CI; ci/kafka.env was not sourced, " +
+				"so this test would have skipped in a job that started a broker for it")
+		}
 		t.Skip("KAFKA_BROKERS not set; skipping Kafka integration test")
 	}
 	return strings.Split(v, ",")
