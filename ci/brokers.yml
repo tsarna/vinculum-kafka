@@ -1,0 +1,80 @@
+# The broker the integration tests run against.
+#
+# `services:` containers in a GitHub workflow start before checkout, which is
+# the general reason this family of repositories starts its broker with compose
+# instead — a broker needing a file from the repository has nothing to mount.
+# Kafka needs no such file, but the shape is shared: the reusable
+# broker-integration workflow in tsarna/vinculum runs
+#
+#   docker compose -f ci/brokers.yml up -d --wait kafka
+#   set -a; . ci/kafka.env; set +a
+#   go test -race -tags integration ./consumer/...
+#   docker compose -f ci/brokers.yml down -v
+#
+# That is the same command CI runs, so a failure there reproduces locally.
+#
+# The port is published on the loopback interface only, so the broker is not
+# reachable from the network — and only one broker on this port can run at a
+# time per machine.
+
+# Named, because compose otherwise takes the project name from this file's
+# directory, and every repository that follows this layout calls it ci/. Two
+# projects with one name are one project: `up` in one repository replaces the
+# other's broker with its own, and `down` in one takes the other's broker with
+# it or fails on the network they share.
+name: vinculum-kafka-ci
+
+services:
+  kafka:
+    # KRaft combined mode, one node that is both broker and controller. A
+    # single broker is enough for everything these tests are about: they are
+    # session-timeout and commit behaviour, which one broker exhibits in full.
+    # What it cannot show is leader election and log truncation — what the
+    # leader epoch ultimately exists for — and that is out of scope rather than
+    # approximated, because it needs a real cluster.
+    image: apache/kafka:4.4.0
+    # Fixed, so the log reads the same across runs.
+    hostname: vinculum-kafka
+    ports:
+      - "127.0.0.1:9092:9092" # the broker's PLAINTEXT listener
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      # Bound on every interface so the published port reaches it, but
+      # advertised as localhost — which is where a client on the host finds it,
+      # the loopback publication above being the only way in.
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+      # One node, so nothing can be replicated further than itself. These are
+      # the internal topics: the group offsets the tests read back, and the
+      # transaction log, which they do not use but which refuses to be created
+      # at the default factor of 3 if anything ever asks for it.
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      # The coordinator's default is to hold the first join of a group open for
+      # three seconds, waiting for members that in a test are not coming. Every
+      # group in the suite is paid for twice over by it — once on the join, and
+      # again on the rebalance a test triggers deliberately.
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      # Off, so a topic name a test got wrong fails on the name rather than
+      # quietly bringing a one-partition topic into existence — which for a
+      # suite whose subject is partition handling would read as the code
+      # keeping partitions apart that were never there.
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+    # `--wait` means the broker answered a metadata request, which needs it
+    # registered with the controller rather than merely listening. The suite
+    # creates its own topics, so there is nothing further to provision.
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null 2>&1",
+        ]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+      start_period: 10s

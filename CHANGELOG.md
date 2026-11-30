@@ -7,6 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **The tests run against a real Kafka in CI.** `ci/brokers.yml` starts a
+  single-node KRaft broker and a new `Integration` workflow runs the
+  `integration`-tagged tests in `consumer/` against it, on pull requests that
+  touch anything able to change the result, on pushes to `main`, on release
+  tags, and on demand. The same two commands reproduce a failure locally.
+  Without `KAFKA_BROKERS` the tests skip, except under `CI`, where they fail
+  instead — a job whose whole purpose is to start a broker should not be able
+  to pass by testing nothing.
+
+  Three things an in-process fake cannot answer, and which were therefore
+  untested until now: **`OnPartitionsLost`**, where a member fenced out of its
+  group refuses to settle the records it was holding, so the mark it would have
+  moved is never written; **a two-member, four-partition group under a real
+  coordinator**, with four different settle orders and the committed offsets
+  read back from the broker; and **the leader epoch surviving a commit**.
+  Leader election and log truncation, which is what the epoch ultimately exists
+  for, need a multi-broker cluster and are out of scope.
+
+  One finding worth recording, because it is not what the protocol's error list
+  suggests: **the coordinator does not validate a committed leader epoch.**
+  `FENCED_LEADER_EPOCH` and `UNKNOWN_LEADER_EPOCH` are listed against
+  `OffsetCommit`, but apache/kafka 4.4 stores an epoch 50 above anything the
+  partition has ever had without complaint. The validation happens on the fetch
+  side, where a joining member uses the epoch to detect a truncation. So the
+  epoch is the committer's to get right and nothing downstream will catch it
+  wrong.
+
 ## [0.15.1] - 2026-11-28
 
 ### Fixed
