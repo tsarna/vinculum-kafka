@@ -26,7 +26,8 @@ import (
 //
 //	KAFKA_BROKERS  comma-separated bootstrap addresses
 //
-// Without KAFKA_BROKERS they skip.
+// Without KAFKA_BROKERS they skip, except under CI, where they fail instead —
+// see brokerAddrs.
 //
 // What they are for is the three things franz-go's in-process kfake cannot
 // answer, and which the rest of this package's suite therefore does not cover:

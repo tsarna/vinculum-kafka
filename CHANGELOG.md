@@ -13,46 +13,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   single-node KRaft broker and a new `Integration` workflow runs the
   `integration`-tagged tests in `consumer/` against it, on pull requests that
   touch anything able to change the result, on pushes to `main`, on release
-  tags, and on demand. The same two commands reproduce a failure locally, and
-  without `KAFKA_BROKERS` the tests skip.
+  tags, and on demand. The same two commands reproduce a failure locally.
+  Without `KAFKA_BROKERS` the tests skip, except under `CI`, where they fail
+  instead — a job whose whole purpose is to start a broker should not be able
+  to pass by testing nothing.
 
   Three things an in-process fake cannot answer, and which were therefore
-  untested until now:
+  untested until now: **`OnPartitionsLost`**, where a member fenced out of its
+  group refuses to settle the records it was holding, so the mark it would have
+  moved is never written; **a two-member, four-partition group under a real
+  coordinator**, with four different settle orders and the committed offsets
+  read back from the broker; and **the leader epoch surviving a commit**.
+  Leader election and log truncation, which is what the epoch ultimately exists
+  for, need a multi-broker cluster and are out of scope.
 
-  - **`OnPartitionsLost` has run.** A member fenced out of its group refuses to
-    settle the records it was holding, and the mark it would have moved is
-    never written — the partition belongs to somebody else, who is reading from
-    the offset the group last committed.
-
-    Worth recording for anyone who tries to reproduce it: a rebalance does not
-    reach `OnPartitionsLost` at all, however it came about. franz-go revokes
-    cleanly before it rejoins a group, including when the broker has dropped
-    the member for missing its rebalance timeout. The callback is reached only
-    from a heartbeat refused for a reason that is *not* a rebalance in
-    progress, so the test joins static members and has the group drop one
-    through the admin API.
-
-  - **A two-member, four-partition group under a real coordinator**, with four
-    different settle orders and the committed offsets read back from the
-    broker. The mark stops at a gap rather than running to the highest
-    completion, each member is delivered only the partitions it was assigned,
-    and a partition whose oldest record never settled commits nothing at all.
-
-  - **The leader epoch survives a commit.** The epoch the tracker carries is
-    the one the broker reports back for that offset.
-
-    Also worth recording, because it is not what the protocol's error list
-    suggests: **the coordinator does not validate a committed leader epoch.**
-    `FENCED_LEADER_EPOCH` and `UNKNOWN_LEADER_EPOCH` are listed against
-    `OffsetCommit`, but apache/kafka 4.4 stores an epoch 50 above anything the
-    partition has ever had without complaint. The validation happens on the
-    fetch side, where a joining member uses the epoch to detect a truncation.
-    So the epoch is the committer's to get right and nothing downstream will
-    catch it wrong.
-
-  Out of scope and not approximated: leader election and log truncation, which
-  is what the leader epoch ultimately exists for. That needs a multi-broker
-  cluster.
+  One finding worth recording, because it is not what the protocol's error list
+  suggests: **the coordinator does not validate a committed leader epoch.**
+  `FENCED_LEADER_EPOCH` and `UNKNOWN_LEADER_EPOCH` are listed against
+  `OffsetCommit`, but apache/kafka 4.4 stores an epoch 50 above anything the
+  partition has ever had without complaint. The validation happens on the fetch
+  side, where a joining member uses the epoch to detect a truncation. So the
+  epoch is the committer's to get right and nothing downstream will catch it
+  wrong.
 
 ## [0.15.1] - 2026-11-28
 

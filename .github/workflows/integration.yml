@@ -16,8 +16,10 @@ on:
   # sees. A pull request touching only the README needs nothing here.
   pull_request:
     paths: &paths
+      # consumer/ only: the job runs ./consumer/... and that package does not
+      # import producer/, so a change there cannot alter the result. Add
+      # producer/** here along with the first producer test carrying this tag.
       - "consumer/**"
-      - "producer/**"
       - "go.mod"
       - "go.sum"
       # The broker's own definition. A change to the compose file, the
