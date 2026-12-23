@@ -21,12 +21,12 @@ github.com/tsarna/vinculum-bus v0.22.0 h1:Fr/HhPbaQ1ZHDcJRGd+S2VfnStFgK1OI1AC1E6
 github.com/tsarna/vinculum-bus v0.22.0/go.mod h1:EdWejdsfipBy3Q65u8KONoWsGyJnJmHGfdRKn5Iz2yw=
 github.com/tsarna/vinculum-wire v0.5.0 h1:MHqu1L+7ieNsxrcHuLxhaKPn3euTDqFchUdn9AnUfvw=
 github.com/tsarna/vinculum-wire v0.5.0/go.mod h1:hh64ALOi1PX+YfFpnKTFL/y0X79mvaDuTepRaiNHN7w=
-github.com/twmb/franz-go v1.22.4 h1:S2jKmbOv9JLHJ3OUhECdj7p1KJp1Q31q3IT4rmnY4ow=
-github.com/twmb/franz-go v1.22.4/go.mod h1:GDP79AyB2DrlpZ7+/B4ah1F4mSNCLeT2pbRxRj1ygbk=
+github.com/twmb/franz-go v1.22.5 h1:j3znfWxoDZa3LnIzPBIY3aEZMTUG2f4V5l/mCmF7164=
+github.com/twmb/franz-go v1.22.5/go.mod h1:Qu1uw7FWonC9hwynbBSSsoRY3C4m6PKqJw/CZaOOqKM=
 github.com/twmb/franz-go/pkg/kadm v1.20.1 h1:tYEHkPXG/2v//26wpQKVG/5rAqppO6ZxRQtcukw4p8o=
 github.com/twmb/franz-go/pkg/kadm v1.20.1/go.mod h1:Uo324Acdk0d9V2O52/sCkjEBU5zwn9FFXyGlPnMopAw=
-github.com/twmb/franz-go/pkg/kfake v0.0.0-20261221233615-69d417b2f03a h1:faMHuS1QOudjwHuCT4GQI368CWMsuU6JLnp9ni7sZ5Y=
-github.com/twmb/franz-go/pkg/kfake v0.0.0-20261221233615-69d417b2f03a/go.mod h1:KOVRAtN5uFAvKcwx6VHAWsdGHJ4XO3RxW6iii9Q/HY8=
+github.com/twmb/franz-go/pkg/kfake v0.0.0-20261223045904-d440928ec96b h1:ErV8gERzrdemrL5cSPrgHynqpQZpn6iaciRUnN/DwCk=
+github.com/twmb/franz-go/pkg/kfake v0.0.0-20261223045904-d440928ec96b/go.mod h1:adstu/vwrF2g3nr/FVgrvVi6iIZtmPeZ62PwcwwAZQQ=
 github.com/twmb/franz-go/pkg/kmsg v1.15.3 h1:fMxHkXdd2WvlwHQ08lpL+roFh0CY+Qd22Ksieur76Nc=
 github.com/twmb/franz-go/pkg/kmsg v1.15.3/go.mod h1:sGkGxKexpRLBThFHJLjjywcyfkK09qB/g+X+wFWZQ/A=
 go.opentelemetry.io/auto/sdk v1.2.2 h1:ErNn7NW2t1F9CFBLb9iyPMyLRbcEd07l5m/StCe9AEE=
